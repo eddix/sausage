@@ -112,9 +112,10 @@ export class ApiClient {
     };
   }
 
-  async getAccountUsage(id: number): Promise<AccountUsageInfo> {
+  async getAccountUsage(id: number, source?: "active" | "passive"): Promise<AccountUsageInfo> {
+    const qs = source ? `?source=${source}` : "";
     return this.request<AccountUsageInfo>(
-      `/api/v1/admin/accounts/${id}/usage`
+      `/api/v1/admin/accounts/${id}/usage${qs}`
     );
   }
 }
@@ -191,6 +192,7 @@ export interface AccountUsageInfo {
   five_hour?: UsageProgress;
   seven_day?: UsageProgress;
   seven_day_sonnet?: UsageProgress;
+  seven_day_fable?: UsageProgress;
   subscription_tier?: string;
   subscription_tier_raw?: string;
   is_forbidden?: boolean;

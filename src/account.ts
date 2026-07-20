@@ -14,7 +14,7 @@ export async function runAccountsList(client: ApiClient, filters?: Record<string
   console.log(pc.dim(`  Total: ${accounts.length} accounts\n`));
 
   const table = newTable([
-    "ID", "Name", "Platform", "Type", "Status", "Sched", "Groups"
+    "ID", "Name", "Platform", "Type", "Status", "Sched", "RPM", "Last Used", "Groups"
   ]);
 
   for (const a of accounts) {
@@ -24,6 +24,8 @@ export async function runAccountsList(client: ApiClient, filters?: Record<string
       pc.yellow("●");
 
     const schedulable = a.schedulable ? pc.green("✓") : pc.dim("✗");
+    const rpm = a.current_rpm != null ? String(a.current_rpm) : pc.dim("-");
+    const lastUsed = a.last_used_at ? pc.dim(formatTime(a.last_used_at)) : pc.dim("-");
     const groupNames = (a.groups || []).map((g) => g.name).join(", ") || pc.dim("-");
 
     table.push([
@@ -33,6 +35,8 @@ export async function runAccountsList(client: ApiClient, filters?: Record<string
       a.type,
       `${statusIcon} ${a.status}`,
       schedulable,
+      rpm,
+      lastUsed,
       truncate(groupNames, 24),
     ]);
   }
@@ -40,7 +44,7 @@ export async function runAccountsList(client: ApiClient, filters?: Record<string
   console.log(table.toString());
 }
 
-export async function runAccountUsage(client: ApiClient, accountId: string): Promise<void> {
+export async function runAccountUsage(client: ApiClient, accountId: string, source?: "active" | "passive"): Promise<void> {
   const id = Number(accountId);
   if (isNaN(id)) {
     console.error(pc.red(`Invalid account ID: ${accountId}`));
@@ -63,6 +67,9 @@ export async function runAccountUsage(client: ApiClient, accountId: string): Pro
     pc.dim("  Type: ") + pc.white(account.type) +
     pc.dim("  Status: ") + (account.status === "active" ? pc.green(account.status) : pc.red(account.status))
   );
+  if (account.current_window_cost != null) {
+    console.log(pc.dim("  Window Cost: ") + pc.white(`$${account.current_window_cost.toFixed(2)}`));
+  }
   if (account.error_message) {
     console.log(pc.red(`  Error: ${account.error_message}`));
   }
@@ -70,13 +77,14 @@ export async function runAccountUsage(client: ApiClient, accountId: string): Pro
   // Get usage
   let usage: AccountUsageInfo;
   try {
-    usage = await client.getAccountUsage(id);
+    usage = await client.getAccountUsage(id, source);
   } catch (e: any) {
     console.log(pc.yellow(`\n  Usage data unavailable: ${e.message}`));
     return;
   }
 
-  console.log(pc.dim(`  Updated: ${formatTime(usage.updated_at)} (source: ${usage.source})`));
+  const sourceSuffix = usage.source ? ` (source: ${usage.source})` : "";
+  console.log(pc.dim(`  Updated: ${formatTime(usage.updated_at)}${sourceSuffix}`));
 
   if (usage.subscription_tier) {
     console.log(pc.dim("  Tier: ") + pc.bold(usage.subscription_tier) + (usage.subscription_tier_raw ? pc.dim(` (${usage.subscription_tier_raw})`) : ""));
@@ -92,6 +100,7 @@ export async function runAccountUsage(client: ApiClient, accountId: string): Pro
   if (usage.five_hour) windowEntries.push(["5 Hour", usage.five_hour]);
   if (usage.seven_day) windowEntries.push(["7 Day", usage.seven_day]);
   if (usage.seven_day_sonnet) windowEntries.push(["7 Day Sonnet", usage.seven_day_sonnet]);
+  if (usage.seven_day_fable) windowEntries.push(["7 Day Fable", usage.seven_day_fable]);
 
   if (windowEntries.length > 0) {
     const table = newTable(["Window", "Requests", "Usage", "Resets In"]);

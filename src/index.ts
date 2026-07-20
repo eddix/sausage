@@ -96,12 +96,21 @@ accountsCmd
 program
   .command("account <id>")
   .description("Show usage details for a specific account")
-  .action(async (id: string) => {
-    const opts = program.opts();
-    const config = requireConfig({ baseUrl: opts.url, adminKey: opts.key });
+  .option("--source <source>", "Usage source: active (default) or passive")
+  .action(async (id: string, opts: { source?: string }) => {
+    const globalOpts = program.opts();
+    const config = requireConfig({ baseUrl: globalOpts.url, adminKey: globalOpts.key });
     const client = new ApiClient(config);
+    let source: "active" | "passive" | undefined;
+    if (opts.source) {
+      if (opts.source !== "active" && opts.source !== "passive") {
+        console.error(`Invalid --source: ${opts.source}. Valid values: active, passive`);
+        process.exit(1);
+      }
+      source = opts.source;
+    }
     try {
-      await runAccountUsage(client, id);
+      await runAccountUsage(client, id, source);
     } catch (e: any) {
       console.error(`Error: ${e.message}`);
       process.exit(1);
