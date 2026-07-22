@@ -74,10 +74,16 @@ export async function runAccountUsage(client: ApiClient, accountId: string, sour
     console.log(pc.red(`  Error: ${account.error_message}`));
   }
 
+  // Resolve usage source: explicit --source wins; otherwise setup-token
+  // accounts default to passive since active mode can't fetch their 7d
+  // windows (setup-token has no profile scope, estimateSetupTokenUsage
+  // only builds the five_hour window).
+  const effectiveSource = source ?? (account.type === "setup-token" ? "passive" : "active");
+
   // Get usage
   let usage: AccountUsageInfo;
   try {
-    usage = await client.getAccountUsage(id, source);
+    usage = await client.getAccountUsage(id, effectiveSource);
   } catch (e: any) {
     console.log(pc.yellow(`\n  Usage data unavailable: ${e.message}`));
     return;
